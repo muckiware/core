@@ -8,6 +8,7 @@ use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
 use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\ParameterBag\EnvPlaceholderParameterBag;
 use Symfony\Component\DependencyInjection\Reference;
 
@@ -29,6 +30,14 @@ use Symfony\Component\DependencyInjection\Reference;
  */
 class RemoveCheckoutDependentServicesPass implements CompilerPassInterface
 {
+    /**
+     * Namespaces of Shopware bundles that are disabled on Muckidrive (see config/bundles.php).
+     */
+    private const DISABLED_NAMESPACES = [
+        'Shopware\\Core\\Checkout\\',
+        'Shopware\\Storefront\\',
+    ];
+
     public function process(ContainerBuilder $container): void
     {
         // Capture service IDs already removed by Symfony's optimization passes (e.g. inlined by
@@ -48,8 +57,40 @@ class RemoveCheckoutDependentServicesPass implements CompilerPassInterface
             $removedIds = $this->removeServicesWithMissingRequiredDeps($container, $preInlinedIds);
         } while ($removedIds !== []);
 
+        // Drop controller-locator entries of controllers removed above.
+        $this->cleanupControllerLocator($container);
+
         // After all removals: clean up env-var placeholders no longer referenced by any service.
         $this->cleanupOrphanedEnvPlaceholders($container);
+    }
+
+    /**
+     * RegisterControllerArgumentLocatorsPass keys the controller locator by "ControllerId::action" and points
+     * to argument locators, not to the controller itself. Removing a controller therefore leaves stale entries,
+     * which make Symfony's RemoveEmptyControllerArgumentLocatorsPass fail with "non-existent service".
+     */
+    private function cleanupControllerLocator(ContainerBuilder $container): void
+    {
+        // Registered as an alias of a ".service_locator.*" definition by RegisterControllerArgumentLocatorsPass.
+        if (!$container->has('argument_resolver.controller_locator')) {
+            return;
+        }
+
+        $locator = $container->findDefinition('argument_resolver.controller_locator');
+        $controllers = $locator->getArgument(0);
+
+        if (!\is_array($controllers)) {
+            return;
+        }
+
+        foreach (array_keys($controllers) as $key) {
+            $controllerId = explode('::', (string) $key, 2)[0];
+            if (!$container->has($controllerId)) {
+                unset($controllers[$key]);
+            }
+        }
+
+        $locator->replaceArgument(0, $controllers);
     }
 
     /**
@@ -77,6 +118,13 @@ class RemoveCheckoutDependentServicesPass implements CompilerPassInterface
                 continue;
             }
 
+            if ($this->hasDisabledBundleAutowireError($definition)) {
+                $container->removeDefinition($id);
+                $container->log($this, \sprintf('Removing service "%s": it depends on a disabled bundle.', $id));
+                $removed[] = $id;
+                continue;
+            }
+
             foreach ($this->extractRequiredReferences($definition->getArguments()) as $referencedId) {
                 if ($this->isGenuinelyMissing($referencedId, $container, $preInlinedIds)) {
                     $container->removeDefinition($id);
@@ -87,6 +135,25 @@ class RemoveCheckoutDependentServicesPass implements CompilerPassInterface
         }
 
         return $removed;
+    }
+
+    /**
+     * Autowired services (e.g. from plugins) that type-hint a Checkout or Storefront service do not get a
+     * Reference argument; AutowirePass records an error on the definition instead, which
+     * DefinitionErrorExceptionPass would throw. Only errors naming a disabled bundle are handled here,
+     * so other autowiring mistakes still surface.
+     */
+    private function hasDisabledBundleAutowireError(Definition $definition): bool
+    {
+        foreach ($definition->getErrors() as $error) {
+            foreach (self::DISABLED_NAMESPACES as $namespace) {
+                if (str_contains((string) $error, $namespace)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
