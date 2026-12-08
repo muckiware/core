@@ -213,20 +213,3 @@ Check in particular:
   `MAJOR_VERSIONS` when Shopware adds a new migration major (e.g. `V6_8`)
 - the `frontend` entity is a MySQL view over `sales_channel` (`SELECT *` is frozen at creation) —
   new `sales_channel` columns require a migration in `muckiware/master` that recreates the view
-
-## Legacy files
-
-Some files are left over from the former XML-copy approach (before the Shopware 6.7.15 port) and are
-**not loaded** by the current bundles:
-
-- `Content/DependencyInjection/*.xml` except `overrides.xml` and `product-search.xml`
-- `System/DependencyInjection/*.xml` except `overrides.xml`
-- `Framework/DependencyInjection/in-app-purchase.xml`, `System/Resources/config/basicInformation.xml`
-- copies of Shopware compiler passes in `Framework/DependencyInjection/CompilerPass/` and
-  `System/DependencyInjection/CompilerPass/` — the bundles register the vendor passes; only
-  `LenientDefinitionRegistryPass`, `RemoveCheckoutDependentServicesPass` and
-  `RemoveCurrencyServicesCompilerPass` are Muckiware specific
-- classes not wired in any service definition: `Framework/Api/Controller/InfoController`,
-  `Framework/Sso/Controller/SsoController`, `Framework/Webhook/Service/WebhookManager`,
-  `System/CustomEntity/CustomEntityLifecycleService`,
-  `System/DependencyInjection/DependencyInjectionException`

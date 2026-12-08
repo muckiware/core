@@ -8,6 +8,7 @@ use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
 use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\ParameterBag\EnvPlaceholderParameterBag;
 use Symfony\Component\DependencyInjection\Reference;
@@ -38,6 +39,20 @@ class RemoveCheckoutDependentServicesPass implements CompilerPassInterface
         'Shopware\\Storefront\\',
     ];
 
+    /**
+     * Service ids removed on purpose via ServiceOverrides::remove().
+     *
+     * @var array<string, true>
+     */
+    private array $intentionallyRemovedIds = [];
+
+    /**
+     * Service ids removed by this pass so far (cascading removals).
+     *
+     * @var array<string, true>
+     */
+    private array $removedByPassIds = [];
+
     public function process(ContainerBuilder $container): void
     {
         // Capture service IDs already removed by Symfony's optimization passes (e.g. inlined by
@@ -47,7 +62,9 @@ class RemoveCheckoutDependentServicesPass implements CompilerPassInterface
         // referencing shopware.asset.asset) would be incorrectly stripped by cleanupOptionalReferences,
         // causing runtime errors like "There is no 'asset' asset package".
         // Services removed on purpose (ServiceOverrides::remove()) are genuinely missing, not inlined.
-        $preInlinedIds = array_diff_key($container->getRemovedIds(), ServiceOverrides::pullRemovedIds($container));
+        $this->intentionallyRemovedIds = ServiceOverrides::pullRemovedIds($container);
+        $this->removedByPassIds = [];
+        $preInlinedIds = array_diff_key($container->getRemovedIds(), $this->intentionallyRemovedIds);
 
         do {
             // Clean optional collection arguments (IteratorArgument, ServiceLocatorArgument, method calls)
@@ -119,22 +136,75 @@ class RemoveCheckoutDependentServicesPass implements CompilerPassInterface
             }
 
             if ($this->hasDisabledBundleAutowireError($definition)) {
-                $container->removeDefinition($id);
-                $container->log($this, \sprintf('Removing service "%s": it depends on a disabled bundle.', $id));
+                $this->removeService($container, $id, 'it depends on a disabled bundle');
                 $removed[] = $id;
                 continue;
             }
 
-            foreach ($this->extractRequiredReferences($definition->getArguments()) as $referencedId) {
-                if ($this->isGenuinelyMissing($referencedId, $container, $preInlinedIds)) {
-                    $container->removeDefinition($id);
-                    $removed[] = $id;
-                    break;
-                }
+            $missingId = $this->findMissingRequiredReference($definition, $container, $preInlinedIds);
+            if ($missingId !== null) {
+                $this->removeService($container, $id, $this->describeMissingReference($missingId));
+                $removed[] = $id;
             }
         }
 
         return $removed;
+    }
+
+    /**
+     * @param array<string, true> $preInlinedIds
+     */
+    private function findMissingRequiredReference(Definition $definition, ContainerBuilder $container, array $preInlinedIds): ?string
+    {
+        foreach ($this->extractRequiredReferences($definition->getArguments()) as $referencedId) {
+            if ($this->isGenuinelyMissing($referencedId, $container, $preInlinedIds)) {
+                return $referencedId;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Removals are written to the container compiler log (var/cache/<env>/*Compiler.log in debug mode).
+     */
+    private function removeService(ContainerBuilder $container, string $id, string $reason): void
+    {
+        $container->removeDefinition($id);
+        $this->removedByPassIds[$id] = true;
+        $container->log($this, \sprintf('Removing service "%s": %s.', $id, $reason));
+    }
+
+    /**
+     * A missing service is expected when it belongs to a disabled bundle, was removed on purpose or was
+     * removed by this pass before. Anything else was never registered — typically a new constructor
+     * argument after a Shopware update whose service lives in a vendor DI file Muckidrive does not load.
+     */
+    private function describeMissingReference(string $missingId): string
+    {
+        if ($this->isExpectedMissing($missingId)) {
+            return \sprintf('required dependency "%s" is not available', $missingId);
+        }
+
+        return \sprintf(
+            'WARNING: required dependency "%s" was never registered (missing vendor DI file or override?)',
+            $missingId
+        );
+    }
+
+    private function isExpectedMissing(string $id): bool
+    {
+        if (isset($this->intentionallyRemovedIds[$id]) || isset($this->removedByPassIds[$id])) {
+            return true;
+        }
+
+        foreach (self::DISABLED_NAMESPACES as $namespace) {
+            if (str_starts_with($id, $namespace)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -362,7 +432,8 @@ class RemoveCheckoutDependentServicesPass implements CompilerPassInterface
 
     /**
      * Yields only REQUIRED service references.
-     * References inside IteratorArgument/ServiceLocatorArgument are skipped (treated as optional).
+     * References inside IteratorArgument/ServiceLocatorArgument are skipped (treated as optional), as are
+     * references declared nullOnInvalid()/ignoreOnInvalid() — the dumper resolves those to null.
      *
      * @param array<mixed> $arguments
      * @return iterable<string>
@@ -371,12 +442,22 @@ class RemoveCheckoutDependentServicesPass implements CompilerPassInterface
     {
         foreach ($arguments as $argument) {
             if ($argument instanceof Reference) {
-                yield (string) $argument;
+                if ($this->isRequiredReference($argument)) {
+                    yield (string) $argument;
+                }
             } elseif ($argument instanceof IteratorArgument || $argument instanceof ServiceLocatorArgument) {
                 // Optional collections — skip.
             } elseif (is_array($argument)) {
                 yield from $this->extractRequiredReferences($argument);
             }
         }
+    }
+
+    private function isRequiredReference(Reference $reference): bool
+    {
+        return \in_array($reference->getInvalidBehavior(), [
+            ContainerInterface::EXCEPTION_ON_INVALID_REFERENCE,
+            ContainerInterface::RUNTIME_EXCEPTION_ON_INVALID_REFERENCE,
+        ], true);
     }
 }

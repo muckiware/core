@@ -28,6 +28,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   given event names. Flows created from a template are not touched.
 
 ### Removed
+- Unused legacy files left over from the former XML-copy approach (before the Shopware 6.7.15 port); the
+  bundles load the Shopware definitions and compiler passes from vendor:
+  - `Framework/Api/Controller/InfoController`, `Framework/Sso/Controller/SsoController`,
+    `Framework/Webhook/Service/WebhookManager`, `System/CustomEntity/CustomEntityLifecycleService` and
+    `System/DependencyInjection/DependencyInjectionException` (not wired in any service definition)
+  - XML service definitions in `Content/DependencyInjection/` and `System/DependencyInjection/` (except
+    `overrides.xml` and `product-search.xml`), `Framework/DependencyInjection/in-app-purchase.xml` and
+    `System/Resources/config/basicInformation.xml`
+  - copies of Shopware compiler passes in `Framework/DependencyInjection/CompilerPass/` and
+    `System/DependencyInjection/CompilerPass/`; only the Muckiware passes `LenientDefinitionRegistryPass`,
+    `MigrationDirectoryCompilerPass`, `RemoveCheckoutDependentServicesPass` and
+    `RemoveCurrencyServicesCompilerPass` remain
 - Mail templates of the shop context (migration `Migration1796720399RemoveShopMailTemplates`): order
   confirmation, double opt-in for guest orders and registrations, order state mails (cancelled,
   completed, in progress, open) and delivery state mails (cancelled, partially returned, returned,
@@ -78,6 +90,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `System/Resources/config/userPermission.xml` (minimum password length of admin users).
 - Same for `core.media` (media settings page, media sidebar quick info): added
   `System/Resources/config/media.xml` (default AR settings for 3D files).
+- All `/api/_info/*` routes (entity schema, config, version, …) failed with HTTP 500 on Shopware 6.7.17:
+  `InfoController` requires the new `VersionHistory` service from vendor `update.php`, which Muckidrive
+  does not load, so `RemoveCheckoutDependentServicesPass` dropped the controller. `VersionHistory` and
+  `VersionHistorySubscriber` are now registered in `Framework/DependencyInjection/overrides.xml`.
+- `RemoveCheckoutDependentServicesPass` no longer removes services because of missing `nullOnInvalid()` /
+  `ignoreOnInvalid()` references, and logs every removal with the missing dependency to the container
+  compiler log. Dependencies that were never registered are marked with `WARNING`.
 
 
 ## [0.1.0.1] - 2026-11-27
