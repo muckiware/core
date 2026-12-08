@@ -54,5 +54,19 @@
             <tag name="messenger.message_handler"/>
         </service>
         <service id="Shopware\Core\Framework\Webhook\Handler\WebhookEventMessageHandler" alias="Muckiware\Core\Framework\Webhook\Handler\WebhookEventMessageHandler"/>
+
+        <!--
+            Version history (extract from vendor update.php, which is not loaded since Muckidrive has no
+            Shopware update system). Required by InfoController since Shopware 6.7.17.
+        -->
+        <service id="Shopware\Core\Framework\Update\Services\VersionHistory">
+            <argument type="service" id="Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage"/>
+            <argument type="service" id="Psr\Clock\ClockInterface"/>
+            <argument>%kernel.shopware_version%</argument>
+        </service>
+        <service id="Shopware\Core\Framework\Update\Subscriber\VersionHistorySubscriber">
+            <argument type="service" id="Shopware\Core\Framework\Update\Services\VersionHistory"/>
+            <tag name="kernel.event_subscriber"/>
+        </service>
     </services>
 </container>

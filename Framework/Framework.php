@@ -16,6 +16,7 @@ use Shopware\Core\Framework\Adapter\Redis\RedisConnectionsCompilerPass;
 use Shopware\Core\Framework\Bundle;
 use Shopware\Core\Framework\DataAbstractionLayer\AttributeEntityCompiler;
 use Muckiware\Core\Framework\DependencyInjection\CompilerPass\LenientDefinitionRegistryPass;
+use Muckiware\Core\Framework\DependencyInjection\CompilerPass\MigrationDirectoryCompilerPass;
 use Muckiware\Core\Framework\DependencyInjection\CompilerPass\RemoveCheckoutDependentServicesPass;
 use Muckiware\Core\Framework\DependencyInjection\ServiceOverrides;
 use Shopware\Core\Framework\DependencyInjection\CompilerPass\AssetBundleRegistrationCompilerPass;
@@ -160,6 +161,11 @@ class Framework extends Bundle
         }
 
         $container->addCompilerPass(new FrameworkMigrationReplacementCompilerPass());
+        // Migrations of muckiware/core (<package>/Migration/V6_x) run with the Shopware core migrations.
+        $container->addCompilerPass(new MigrationDirectoryCompilerPass(
+            \dirname(__DIR__) . '/Migration',
+            'Muckiware\\Core\\Migration',
+        ));
         // Replaces DefinitionInstanceRegistry class so missing entity definitions (Checkout etc.)
         // resolve to ghost stubs instead of throwing DefinitionNotFoundException.
         // Must run before EntityCompilerPass (priority 0 at TYPE_BEFORE_OPTIMIZATION).
