@@ -19,8 +19,9 @@ use Shopware\Core\Framework\Migration\MigrationSource;
 use Shopware\Core\Installer\Database\MigrationCollectionFactory as SWMigrationCollectionFactory;
 
 /**
- * Collects the Shopware Core migrations plus the migrations of the Muckiware bundles, which are added
- * by compiler passes in the regular kernel (e.g. AdministrationMigrationCompilerPass of muckiware/master).
+ * Collects the Shopware Core migrations plus the migrations of muckiware/core and the Muckiware bundles,
+ * which are added by compiler passes in the regular kernel (MigrationDirectoryCompilerPass of
+ * muckiware/core and muckiware/master).
  * Storefront and Shopware Administration migrations are not part of Muckidrive.
  *
  * Extends the Shopware class because DatabaseMigrator type-hints it.
@@ -31,6 +32,8 @@ use Shopware\Core\Installer\Database\MigrationCollectionFactory as SWMigrationCo
 final class MigrationCollectionFactory extends SWMigrationCollectionFactory
 {
     private const MAJOR_VERSIONS = ['V6_3', 'V6_4', 'V6_5', 'V6_6', 'V6_7'];
+
+    private const CORE_MIGRATION_NAMESPACE = 'Muckiware\\Core\\Migration';
 
     /**
      * Bundle class => migration namespace prefix. The migrations live in <bundle dir>/Migration/<major>.
@@ -72,6 +75,11 @@ final class MigrationCollectionFactory extends SWMigrationCollectionFactory
         $source = new MigrationSource('core.' . $major, [
             \sprintf('%s/Migration/%s', $coreBasePath, $major) => \sprintf('Shopware\\Core\\Migration\\%s', $major),
         ]);
+
+        $coreMigrationPath = \sprintf('%s/Migration/%s', \dirname(__DIR__, 2), $major);
+        if (\is_dir($coreMigrationPath)) {
+            $source->addDirectory($coreMigrationPath, self::CORE_MIGRATION_NAMESPACE . '\\' . $major);
+        }
 
         foreach (self::BUNDLE_MIGRATIONS as $bundleClass => $namespace) {
             if (!\class_exists($bundleClass)) {

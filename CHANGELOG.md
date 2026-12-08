@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- `Muckiware\Core\Framework\DependencyInjection\CompilerPass\MigrationDirectoryCompilerPass` adds
+  the migrations in `Migration/V6_x/` (namespace `Muckiware\Core\Migration\V6_x`) to the Shopware
+  core migration sources. They run with `system:update:finish` / `database:migrate core --all` and,
+  via `MigrationCollectionFactory`, in the web installer.
+
 ### Changed
 - Replaced Shopware's `StoreClient` with `Muckiware\Core\Framework\Store\Services\StoreClient`.
   The extension listing (`/api/_action/extension/installed`) and the store API endpoints
