@@ -12,6 +12,38 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the migrations in `Migration/V6_x/` (namespace `Muckiware\Core\Migration\V6_x`) to the Shopware
   core migration sources. They run with `system:update:finish` / `database:migrate core --all` and,
   via `MigrationCollectionFactory`, in the web installer.
+- `Muckiware\Core\Content\Mail\MailTemplateTypeRemover` removes mail template types by technical name,
+  together with their mail templates, the `action.mail.send` flow actions using them and the flows
+  left without any action by that.
+- `Muckiware\Core\Content\Flow\FlowSequenceRemover` removes flow actions by action name or mail
+  template and the flows left without any action by that (remaining conditions do not keep a flow).
+- `Muckiware\Core\Content\Rule\RuleRemover` removes rules by name plus a condition type they must
+  contain. It sets nullable rule references (payment/shipping methods, shipping prices, tax providers)
+  to NULL, removes flow conditions using the rules and the flows left without any action; rules still
+  used by product prices are kept. `FlowSequenceRemover::removeConditions()` removes flow conditions
+  by rule.
+
+### Removed
+- Mail templates of the shop context (migration `Migration1796720399RemoveShopMailTemplates`): order
+  confirmation, double opt-in for guest orders and registrations, order state mails (cancelled,
+  completed, in progress, open) and delivery state mails (cancelled, partially returned, returned,
+  partially shipped, shipped). The flow actions that sent these mails are removed as well, and so
+  are the flows left without any action (e.g. "Order placed", "Shipment enters status shipped").
+- Further mail templates of the shop context (migration `Migration1796721514RemoveShopMailTemplatesPart2`):
+  payment state mails (cancelled, authorized, paid, reminded, refunded, failed, open, chargeback,
+  partially paid, partially refunded, unconfirmed), invoice, credit note, cancellation invoice,
+  delivery note, digital product delivery, customer registration, customer password changed, customer
+  group registration and change (accepted/declined), newsletter double opt-in and registration,
+  product review, revocation request (customer/merchant) and payment method changed, including the
+  flow actions sending them and the flows left without any action.
+- Remaining mail templates of the shop context (migration `Migration1796721595RemoveShopMailTemplatesPart3`):
+  customer password recovery and change, storefront contact form, stock warning and SEPA
+  authorization, plus all `action.grant.download.access` flow actions (flow "Deliver ordered product
+  downloads"). Flows left without any action are removed (e.g. "Contact form sent").
+- Rules of the shop context (migration `Migration1796721978RemoveShopRules`): "Cart >= 0" and
+  "Shopping cart / Order with digital products". Their cart conditions belong to the Checkout bundle,
+  which Muckidrive does not load. Shipping methods using "Cart >= 0" lose their availability rule.
+  "Always valid (Default)" is kept.
 
 ### Changed
 - Replaced Shopware's `StoreClient` with `Muckiware\Core\Framework\Store\Services\StoreClient`.
