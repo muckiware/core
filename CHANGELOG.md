@@ -24,6 +24,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   by rule.
 - `Muckiware\Core\System\SalesChannel\UnusedSalesChannelMethodRemover` removes payment and shipping
   methods that no sales channel uses as default, no order uses and (payment methods) no plugin owns.
+- `Muckiware\Core\Content\Flow\FlowTemplateRemover` removes all flow templates except the ones for
+  given event names. Flows created from a template are not touched.
 
 ### Removed
 - Mail templates of the shop context (migration `Migration1796720399RemoveShopMailTemplates`): order
@@ -50,6 +52,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `Migration1796722444RemoveUnusedPaymentAndShippingMethods`). The default payment and shipping method
   of the sales channels stay as technical placeholders, since Shopware requires them; methods used by
   orders or owned by plugins are kept as well.
+- Flow templates of the shop context (migration `Migration1796723377RemoveShopFlowTemplates`): all
+  templates of the flow builder except "User recovery request sent" (`user.recovery.request`).
 
 ### Changed
 - Replaced Shopware's `StoreClient` with `Muckiware\Core\Framework\Store\Services\StoreClient`.
