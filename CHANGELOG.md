@@ -22,6 +22,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   to NULL, removes flow conditions using the rules and the flows left without any action; rules still
   used by product prices are kept. `FlowSequenceRemover::removeConditions()` removes flow conditions
   by rule.
+- `Muckiware\Core\System\SalesChannel\UnusedSalesChannelMethodRemover` removes payment and shipping
+  methods that no sales channel uses as default, no order uses and (payment methods) no plugin owns.
 
 ### Removed
 - Mail templates of the shop context (migration `Migration1796720399RemoveShopMailTemplates`): order
@@ -44,6 +46,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   "Shopping cart / Order with digital products". Their cart conditions belong to the Checkout bundle,
   which Muckidrive does not load. Shipping methods using "Cart >= 0" lose their availability rule.
   "Always valid (Default)" is kept.
+- Payment and shipping methods of the shop context (migration
+  `Migration1796722444RemoveUnusedPaymentAndShippingMethods`). The default payment and shipping method
+  of the sales channels stay as technical placeholders, since Shopware requires them; methods used by
+  orders or owned by plugins are kept as well.
 
 ### Changed
 - Replaced Shopware's `StoreClient` with `Muckiware\Core\Framework\Store\Services\StoreClient`.
@@ -60,6 +66,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Shopware's `InAppPurchaseUpdateTask` scheduled task and its `InAppPurchaseUpdateHandler`. The
   daily task only fetched in-app purchases from the Shopware Store. Existing installations drop the
   `in-app-purchase.update` row on the next `scheduled-task:register`.
+
+### Fixed
+- `/api/_action/system-config/schema?domain=core.userPermission` returned `SYSTEM__BUNDLE_CONFIG_NOT_FOUND`
+  (users & permissions settings in the administration): `core.*` schemas are read from the `System`
+  bundle, which is `Muckiware\Core\System\System` in Muckidrive. Added
+  `System/Resources/config/userPermission.xml` (minimum password length of admin users).
+- Same for `core.media` (media settings page, media sidebar quick info): added
+  `System/Resources/config/media.xml` (default AR settings for 3D files).
+
 
 ## [0.1.0.1] - 2026-11-27
 
