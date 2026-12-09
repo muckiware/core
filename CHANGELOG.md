@@ -33,6 +33,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   given event names. Flows created from a template are not touched.
 
 ### Removed
+- The release workflow no longer triggers the MuckiSafe image build (`muckidrive-core-release` dispatch); the
+  `MUCKISAFE_DISPATCH_TOKEN` secret is no longer used
 - Unused legacy files left over from the former XML-copy approach (before the Shopware 6.7.15 port); the
   bundles load the Shopware definitions and compiler passes from vendor:
   - `Framework/Api/Controller/InfoController`, `Framework/Sso/Controller/SsoController`,
