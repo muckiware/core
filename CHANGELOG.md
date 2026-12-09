@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `Muckiware\Core\Framework\Event\BusinessEventRegistry` replaces the Shopware business event registry.
+  Of the Shopware Core events only `user.recovery.request` and the `mail.*` events are kept, so the
+  shop triggers (customer, order, document, newsletter, contact form, review, product export,
+  revocation request) are no longer offered in the flow builder or as hookable webhook events.
+  Events registered by plugins and bundles are not affected.
 - `Muckiware\Core\Framework\DependencyInjection\CompilerPass\MigrationDirectoryCompilerPass` adds
   the migrations in `Migration/V6_x/` (namespace `Muckiware\Core\Migration\V6_x`) to the Shopware
   core migration sources. They run with `system:update:finish` / `database:migrate core --all` and,
@@ -28,6 +33,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   given event names. Flows created from a template are not touched.
 
 ### Removed
+- The release workflow no longer triggers the MuckiSafe image build (`muckidrive-core-release` dispatch); the
+  `MUCKISAFE_DISPATCH_TOKEN` secret is no longer used
 - Unused legacy files left over from the former XML-copy approach (before the Shopware 6.7.15 port); the
   bundles load the Shopware definitions and compiler passes from vendor:
   - `Framework/Api/Controller/InfoController`, `Framework/Sso/Controller/SsoController`,
