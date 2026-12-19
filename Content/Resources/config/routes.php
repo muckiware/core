@@ -23,4 +23,5 @@ return function (RoutingConfigurator $routes): void {
     $routes->import($contentDir . '/MailTemplate/**/*Controller.php', 'attribute');
     $routes->import($contentDir . '/Media/Api/*Controller.php', 'attribute');
     $routes->import($contentDir . '/Flow/**/*Controller.php', 'attribute');
+    $routes->import($contentDir . '/ImportExport/Controller/*Controller.php', 'attribute');
 };

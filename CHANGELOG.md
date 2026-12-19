@@ -104,6 +104,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `RemoveCheckoutDependentServicesPass` no longer removes services because of missing `nullOnInvalid()` /
   `ignoreOnInvalid()` references, and logs every removal with the missing dependency to the container
   compiler log. Dependencies that were never registered are marked with `WARNING`.
+- `GET /api/_action/snippet-set/baseFile` (snippet set settings in the administration) returned HTTP 404:
+  `System/Resources/config/routes.php` did not import the Shopware snippet API controllers. It now imports
+  `Snippet/Api/*Controller.php`, which registers the `SnippetController` routes (`/api/_action/snippet-set`,
+  `/api/_action/snippet/filter`, `/api/_action/snippet-set/baseFile`, `/api/_action/snippet-set/author`) and
+  the `TranslationController` routes (`/api/_action/translation/*`). The Store API `SnippetRoute` stays
+  unloaded.
 
 
 ## [0.1.0.1] - 2026-11-27

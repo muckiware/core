@@ -66,6 +66,21 @@ class Content extends Bundle
         // Document attachments and rule indexing (depend on Checkout)
         'Shopware\\Core\\Content\\Mail\\Service\\MailAttachmentsBuilder',
         'Shopware\\Core\\Content\\Rule\\DataAbstractionLayer\\RuleIndexerSubscriber',
+        // Import/export of shop entities (product, customer, order, promotion, category, salutation, price)
+        'Shopware\\Core\\Content\\ImportExport\\DataAbstractionLayer\\Serializer\\Entity\\CustomerSerializer',
+        'Shopware\\Core\\Content\\ImportExport\\DataAbstractionLayer\\Serializer\\Entity\\OrderSerializer',
+        'Shopware\\Core\\Content\\ImportExport\\DataAbstractionLayer\\Serializer\\Entity\\ProductCrossSellingSerializer',
+        'Shopware\\Core\\Content\\ImportExport\\DataAbstractionLayer\\Serializer\\Entity\\ProductSerializer',
+        'Shopware\\Core\\Content\\ImportExport\\DataAbstractionLayer\\Serializer\\Entity\\PromotionIndividualCodeSerializer',
+        'Shopware\\Core\\Content\\ImportExport\\DataAbstractionLayer\\Serializer\\Entity\\SalutationSerializer',
+        'Shopware\\Core\\Content\\ImportExport\\DataAbstractionLayer\\Serializer\\Field\\PriceSerializer',
+        'Shopware\\Core\\Content\\ImportExport\\Event\\Subscriber\\CategoryCriteriaSubscriber',
+        'Shopware\\Core\\Content\\ImportExport\\Event\\Subscriber\\CustomerNumberRangeSubscriber',
+        'Shopware\\Core\\Content\\ImportExport\\Event\\Subscriber\\ProductCategoryPathsSubscriber',
+        'Shopware\\Core\\Content\\ImportExport\\Event\\Subscriber\\ProductCriteriaSubscriber',
+        'Shopware\\Core\\Content\\ImportExport\\Event\\Subscriber\\ProductVariantsSubscriber',
+        'Shopware\\Core\\Content\\ImportExport\\Service\\CustomerNumberRangeConfigService',
+        'Shopware\\Core\\Content\\ImportExport\\Service\\CustomerNumberRangePatternMatcher',
     ];
 
     /**
@@ -98,6 +113,9 @@ class Content extends Bundle
         $loader->load('cms.php');
         $loader->load('cookie.php');
         $loader->load('flow.php');
+        $loader->load('import_export.php');
+        // SW default ['customer', 'product'] — neither entity exists on Muckidrive
+        $container->setParameter('import_export.supported_entities', ['media', 'property_group_option']);
         $loader->load('mail.php');
         $loader->load('mail_template.php');
         $loader->load('media.php');

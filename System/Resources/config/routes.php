@@ -9,6 +9,7 @@ return function (RoutingConfigurator $routes): void {
 
     $routes->import($systemDir . '/SystemConfig/**/*Controller.php', 'attribute');
     $routes->import($systemDir . '/User/Api/**/*Controller.php', 'attribute');
+    $routes->import($systemDir . '/Snippet/Api/*Controller.php', 'attribute');
     $routes->import($systemDir . '/CustomField/**/*Controller.php', 'attribute');
     $routes->import($systemDir . '/StateMachine/Api/*Controller.php', 'attribute');
     $routes->import($systemDir . '/NumberRange/**/*Controller.php', 'attribute');
