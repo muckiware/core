@@ -27,4 +27,11 @@ return function (RoutingConfigurator $routes): void {
     $routes->import($frameworkDir.'/Script/Api/*Route.php', 'attribute');
     $routes->import($frameworkDir.'/Rule/Api/*Controller.php', 'attribute');
     $routes->import($frameworkDir.'/Sso/Controller/**/*Controller.php', 'attribute');
+
+    // MCP: Admin API server only, the Store API server (StoreApiMcpServerController) is not supported
+    $routes->import($frameworkDir.'/Mcp/Controller/McpServerController.php', 'attribute');
+    $routes->import($frameworkDir.'/Mcp/Controller/McpOAuthMetadataController.php', 'attribute');
+    $routes->import($frameworkDir.'/Mcp/Controller/McpToolListController.php', 'attribute');
+    $routes->import($frameworkDir.'/Mcp/Controller/IntegrationMcpAllowlistController.php', 'attribute');
+    $routes->import($frameworkDir.'/Mcp/Controller/UserMcpAllowlistController.php', 'attribute');
 };
