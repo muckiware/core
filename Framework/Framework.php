@@ -31,6 +31,11 @@ use Shopware\Core\Framework\DependencyInjection\CompilerPass\FeatureFlagCompiler
 use Shopware\Core\Framework\DependencyInjection\CompilerPass\FilesystemConfigMigrationCompilerPass;
 use Shopware\Core\Framework\DependencyInjection\CompilerPass\FrameworkMigrationReplacementCompilerPass;
 use Shopware\Core\Framework\DependencyInjection\CompilerPass\HttpCacheConfigCompilerPass;
+use Shopware\Core\Framework\DependencyInjection\CompilerPass\McpDebugCommandCompilerPass;
+use Shopware\Core\Framework\DependencyInjection\CompilerPass\McpServerBuilderCompilerPass;
+use Shopware\Core\Framework\DependencyInjection\CompilerPass\McpToolAnalysisCompilerPass;
+use Shopware\Core\Framework\DependencyInjection\CompilerPass\McpToolDiscoveryCompilerPass;
+use Shopware\Core\Framework\DependencyInjection\CompilerPass\McpToolResultRendererCompilerPass;
 use Shopware\Core\Framework\DependencyInjection\CompilerPass\MessengerMiddlewareCompilerPass;
 use Shopware\Core\Framework\DependencyInjection\CompilerPass\OverwriteSessionFactoryCompilerPass;
 use Shopware\Core\Framework\DependencyInjection\CompilerPass\RateLimiterCompilerPass;
@@ -90,6 +95,23 @@ class Framework extends Bundle
         'Shopware\\Core\\Framework\\Webhook\\WebhookCacheClearer',
         'Shopware\\Core\\Framework\\Webhook\\WebhookDispatcher',
         'Shopware\\Core\\System\\CustomEntity\\CustomEntityLifecycleService',
+        // MCP: shop capabilities (orders, currencies, sales channels, state machines) of the Admin API server
+        'Shopware\\Core\\Framework\\Mcp\\Tool\\OrderStateTool',
+        'Shopware\\Core\\Framework\\Mcp\\Resource\\CurrencyListResource',
+        'Shopware\\Core\\Framework\\Mcp\\Resource\\SalesChannelListResource',
+        'Shopware\\Core\\Framework\\Mcp\\Resource\\StateMachineResource',
+        // MCP: the Store API server needs a sales channel context, which Muckidrive does not have
+        'Shopware\\Core\\Framework\\Mcp\\Controller\\StoreApiMcpServerController',
+        'Shopware\\Core\\Framework\\Mcp\\Context\\StoreApiMcpContextProvider',
+        'Shopware\\Core\\System\\SalesChannel\\Mcp\\Tool\\StoreApiContextTool',
+        'Shopware\\Core\\System\\SalesChannel\\Mcp\\Tool\\StoreApiToolSearchTool',
+        'Shopware\\Core\\System\\SalesChannel\\Mcp\\Tool\\StoreApiToolsetsListTool',
+        'Shopware\\Core\\System\\SalesChannel\\Mcp\\Tool\\StoreApiToolsetEnableTool',
+        'Shopware\\Core\\System\\SalesChannel\\Mcp\\Resource\\StoreApiToolResultResource',
+        'mcp.store_api.list_changed_notifier',
+        'mcp.store_api.capability_catalog',
+        'mcp.store_api.toolset_registry',
+        'mcp.store_api.list_request_handler',
     ];
 
     /**
@@ -162,6 +184,15 @@ class Framework extends Bundle
         }
 
         $container->addCompilerPass(new FrameworkMigrationReplacementCompilerPass());
+        // MCP (Admin API server only, configured in Resources/config/packages/mcp.php).
+        // The discovery pass assigns plugin capabilities to a server through the "mcp.servers.elements"
+        // parameter, so it has to run before the bundle's own McpPass reads it.
+        $container->addCompilerPass(new McpToolDiscoveryCompilerPass(), priority: 20);
+        $container->addCompilerPass(new McpToolAnalysisCompilerPass());
+        $container->addCompilerPass(new McpServerBuilderCompilerPass());
+        // After the bundle's McpPass, which sets the reference handler this pass wraps.
+        $container->addCompilerPass(new McpToolResultRendererCompilerPass(), priority: -10);
+        $container->addCompilerPass(new McpDebugCommandCompilerPass());
         // Migrations of muckiware/core (<package>/Migration/V6_x) run with the Shopware core migrations.
         $container->addCompilerPass(new MigrationDirectoryCompilerPass(
             \dirname(__DIR__) . '/Migration',
@@ -217,6 +248,7 @@ class Framework extends Bundle
         $loader->load('notification.php');
         $loader->load('sso.php');
         $loader->load('store.php');
+        $loader->load('mcp.php');
 
         if ($container->getParameter('kernel.environment') === 'test') {
             $loader->load('services_test.php');
@@ -254,10 +286,30 @@ class Framework extends Bundle
         $env = $container->getParameter('kernel.environment');
         \assert(\is_string($env));
 
-        // YAML only: packages/mcp.php configures MCP servers for the Admin and Store API tool sets,
-        // which are not registered on Muckidrive.
+        // YAML only: packages/mcp.php also configures the Store API MCP server, which Muckidrive does not
+        // support. The Admin API server is configured in this bundle's Resources/config/packages/mcp.php.
         $configLoader->load($configDir . '/{packages}/*' . self::PACKAGE_CONFIG_EXTS, 'glob');
         $configLoader->load($configDir . '/{packages}/' . $env . '/*' . self::PACKAGE_CONFIG_EXTS, 'glob');
+
+        $this->buildMuWaDefaultConfig($container);
+    }
+
+    /**
+     * Loads this bundle's own package configuration (Resources/config/packages/*.php),
+     * which Shopware's Bundle::build() does not load on its own.
+     *
+     * @throws \Exception
+     */
+    private function buildMuWaDefaultConfig(ContainerBuilder $container): void
+    {
+        $configDir = __DIR__ . '/Resources/config';
+        $locator = new FileLocator($configDir);
+        $configLoader = new DelegatingLoader(new LoaderResolver([
+            new PhpFileLoader($container, $locator),
+            new GlobFileLoader($container, $locator),
+        ]));
+
+        $configLoader->load($configDir . '/{packages}/*.php', 'glob');
     }
 
     private function applyServiceOverrides(ContainerBuilder $container): void
